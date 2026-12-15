@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Radio Emergencias</title>
+<meta name="claude:search" content="Panel de radio por voz para cuerpos de emergencias: Mossos, Guardia Urbana, Guardia Civil, Bomberos, SEM y radio conjunta. Cada radio tiene 15 subradios editables, pulsar para hablar con F (tu radio) o H (todos), registro de servicio con hora de entrada y salida e informes visibles solo para jefes. Parecido a una radio de roleplay.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f4f6;--card:#fff;--tx:#111827;--mu:#6b7280;--bd:#d1d5db;--ac:#2563eb;--ok:#16a34a;--bad:#dc2626}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1218;--card:#1a1f29;--tx:#e5e7eb;--mu:#9ca3af;--bd:#2f3745;--ac:#3b82f6}}
+:root[data-theme="dark"]{--bg:#0f1218;--card:#1a1f29;--tx:#e5e7eb;--mu:#9ca3af;--bd:#2f3745;--ac:#3b82f6}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px system-ui,Arial,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--bd);background:var(--card)}
+h1{font-size:18px;margin:0;flex:1}
+input,select,textarea,button{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:7px 10px}
+button{cursor:pointer}button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+main{display:grid;grid-template-columns:230px 1fr;gap:12px;padding:12px;max-width:1000px;margin:auto}
+@media(max-width:700px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px}
+.corp{display:block;width:100%;text-align:left;margin-bottom:6px}.corp.on{border-color:var(--ac);outline:2px solid var(--ac)}
+.subs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.sub{display:flex;gap:2px;align-items:center}.sub.on button:first-child{background:var(--ac);color:#fff}
+.sub button.x{padding:4px 7px;color:var(--mu)}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button.on{background:var(--ac);color:#fff}
+.ptt{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.ptt button{flex:1;min-width:150px;padding:16px;font-weight:600;user-select:none;touch-action:none}
+.ptt button.live{background:var(--bad);color:#fff;border-color:var(--bad)}
+.feed{max-height:220px;overflow:auto;border:1px solid var(--bd);border-radius:8px;padding:8px;font-size:13px}
+.mu{color:var(--mu);font-size:13px}.row{padding:7px 0;border-bottom:1px solid var(--bd)}
+.lock{border:1px dashed var(--bd);padding:16px;border-radius:8px;text-align:center;color:var(--mu)}
+.bar{height:6px;background:var(--bd);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--ok)}
+#login{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:9;padding:16px}#login .card{width:100%;max-width:340px}#login input,#login select,#login button{width:100%;margin-bottom:10px}#le{color:var(--bad);min-height:18px;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+<h1>📻 Radio Emergencias</h1>
+<span id="who" class="mu"></span><button id="out">Salir</button>
+</header>
+<div id="login"><div class="card"><h2 style="margin-top:0">📻 Acceso a la radio</h2><input id="lp" placeholder="Número de placa" autocomplete="off"><select id="lc"><option value="mossos">Mossos d’Esquadra</option><option value="gu">Guardia Urbana</option><option value="gc">Guardia Civil</option><option value="bomb">Bomberos</option><option value="sem">SEM</option></select><input id="lw" type="password" placeholder="Contraseña" autocomplete="off"><div id="le"></div><button class="p" id="lg">Entrar</button></div></div>
+<main>
+<aside class="card"><div id="corps"></div></aside>
+<section class="card">
+<h2 id="title" style="margin:0 0 4px"></h2>
+<div class="tabs" id="tabs"></div>
+<div id="view"></div>
+</section>
+</main>
+<script>
+const CORPS=[["mossos","Mossos d’Esquadra"],["gu","Guardia Urbana"],["gc","Guardia Civil"],["bomb","Bomberos"],["sem","SEM"],["conj","Radio Conjunta"]];
+const KEY="radio_v1";
+let S={subs:{},log:[],reports:[],cur:"mossos",tab:"radio",joined:null,feed:[]};
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+CORPS.forEach(([k])=>{if(!S.subs[k])S.subs[k]=Array.from({length:15},(_,i)=>"Canal "+(i+1))});
+if(!S.sel)S.sel={};let user=null;
+const PW={mossos:{a:"MOS-2026",j:"MOS-JEFE-7741"},gu:{a:"GU-2026",j:"GU-JEFE-5283"},gc:{a:"GC-2026",j:"GC-JEFE-9162"},bomb:{a:"BOM-2026",j:"BOM-JEFE-3375"},sem:{a:"SEM-2026",j:"SEM-JEFE-6458"}};
+const $=id=>document.getElementById(id);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const isJefe=()=>!!user&&user.role==="jefe";
+const me=()=>user?user.placa:"?";
+const nm=k=>CORPS.find(c=>c[0]===k)[1];
+const now=()=>new Date().toLocaleString("es-ES");
+let stream=null,talking=null,ctx,an;
+
+function render(){if(!user)return;$("who").textContent="Placa "+user.placa+" · "+nm(user.corp)+" · "+(user.role==="jefe"?"Jefe":"Agente");
+ $("corps").innerHTML=CORPS.filter(([k])=>k===user.corp||k==="conj").map(([k,n])=>`<button class="corp ${S.cur===k?"on":""}" data-c="${k}">${n}${S.joined&&S.joined.c===k?" 🟢":""}</button>`).join("");
+ $("title").textContent=nm(S.cur);
+ const tabs=[["radio","Radio"]];if(S.cur!=="conj")tabs.push(["serv","Servicio"],["inf","Informes"]);
+ if(!tabs.some(t=>t[0]===S.tab))S.tab="radio";
+ $("tabs").innerHTML=tabs.map(([k,n])=>`<button class="${S.tab===k?"on":""}" data-t="${k}">${n}</button>`).join("");
+ $("view").innerHTML=S.tab==="radio"?vRadio():S.tab==="serv"?vServ():vInf();
+ save();
+}
+function vRadio(){
+ const c=S.cur,j=S.joined&&S.joined.c===c?S.joined.s:null;
+ const subs=S.subs[c].map((s,i)=>`<span class="sub ${j===i?"on":""}"><button data-j="${i}">${esc(s)}</button>${isJefe()?`<button class="x" data-r="${i}" title="Renombrar">✎</button><button class="x" data-d="${i}" title="Borrar">✕</button>`:""}</span>`).join("");
+ const state=S.joined?`Conectado: <b>${nm(S.joined.c)} · ${esc(S.subs[S.joined.c][S.joined.s]||"")}</b> <button data-leave>Salir</button>`:"No estás en ninguna radio. Únete a una subradio.";
+ return `<div class="mu">Elige una subradio para unirte (${S.subs[c].length}).</div><div class="subs">${subs}</div>${isJefe()?'<button data-add>+ Añadir subradio</button>':'<span class="mu">Solo los jefes pueden modificar las subradios.</span>'}
+ <hr style="border-color:var(--bd);margin:14px 0"><div>${state}</div>
+ <div class="ptt"><button id="pf">🎙 Mantén F<br><span class="mu">hablar con tu radio</span></button><button id="ph">📢 Mantén H<br><span class="mu">hablar con todos</span></button></div>
+ <div class="bar"><i id="lvl"></i></div><div class="mu" id="mic" style="margin:4px 0 10px"></div>
+ <div class="feed" id="feed">${S.feed.map(f=>`<div>${f}</div>`).join("")||'<span class="mu">Sin transmisiones.</span>'}</div>`;
+}
+function vServ(){
+ const c=S.cur,mine=S.log.filter(l=>l.c===c&&l.n===me()&&!l.out)[0];
+ const btn=mine?`<button class="p" data-out>Fin de servicio</button> <span class="mu">En servicio desde ${mine.in}</span>`:`<button class="p" data-in>Inicio de servicio</button>`;
+ const list=S.log.filter(l=>l.c===c).slice().reverse().map(l=>`<div class="row"><b>${esc(l.n)}</b><br><span class="mu">Entrada: ${l.in} · Salida: ${l.out||"en servicio"}</span></div>`).join("")||'<span class="mu">Sin registros.</span>';
+ return `<p>${btn}</p><h3>Canal de registros</h3>`+(isJefe()?list:`<div class="lock">🔒 Solo los jefes de ${nm(c)} pueden ver el registro.</div>`);
+}
+function vInf(){
+ const c=S.cur;
+ const list=S.reports.filter(r=>r.c===c).slice().reverse().map(r=>`<div class="row"><b>${esc(r.t)}</b> <span class="mu">${r.d} · ${esc(r.n)}</span><br>${esc(r.x).replace(/\n/g,"<br>")}</div>`).join("")||'<span class="mu">Sin informes.</span>';
+ return `<input id="rt" placeholder="Título del informe" style="width:100%;margin-bottom:6px"><textarea id="rx" rows="4" placeholder="Contenido…" style="width:100%"></textarea><p><button class="p" data-send>Enviar informe</button></p><h3>Registro de informes</h3>`+(isJefe()?list:`<div class="lock">🔒 Solo los jefes de ${nm(c)} pueden ver los informes.</div>`);
+}
+document.addEventListener("click",e=>{
+ const t=e.target,g=a=>t.closest("["+a+"]")&&t.closest("["+a+"]").getAttribute(a);
+ const c=g("data-c"),tb=g("data-t"),j=g("data-j"),r=g("data-r"),d=g("data-d");
+ if(c){S.cur=c;render()}
+ else if(tb){S.tab=tb;render()}
+ else if(j!==null){S.joined={c:S.cur,s:+j};render()}
+ else if(r!==null&&isJefe()){const v=prompt("Nuevo nombre",S.subs[S.cur][+r]);if(v){S.subs[S.cur][+r]=v;render()}}
+ else if(d!==null&&isJefe()){if(S.subs[S.cur].length>1&&confirm("¿Borrar subradio?")){S.subs[S.cur].splice(+d,1);if(S.joined&&S.joined.c===S.cur)S.joined=null;render()}}
+ else if(t.hasAttribute("data-pw")&&isJefe()){const v=prompt("Nueva contraseña para "+nm(S.cur));if(v){S.pw[S.cur]=v;alert("Contraseña cambiada")}}
+ else if(t.hasAttribute("data-add")&&isJefe()){const v=prompt("Nombre de la subradio");if(v){S.subs[S.cur].push(v);render()}}
+ else if(t.hasAttribute("data-leave")){S.joined=null;render()}
+ else if(t.hasAttribute("data-in")){S.log.push({c:S.cur,n:me(),in:now(),out:null});render()}
+ else if(t.hasAttribute("data-out")){const l=S.log.find(l=>l.c===S.cur&&l.n===me()&&!l.out);if(l)l.out=now();render()}
+ else if(t.hasAttribute("data-send")){const ti=$("rt").value.trim(),x=$("rx").value.trim();if(ti&&x){S.reports.push({c:S.cur,n:me(),t:ti,x,d:now()});render()}}
+});
+// Mic y pulsar para hablar
+async function mic(){
+ if(stream)return;
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:true});ctx=new AudioContext();an=ctx.createAnalyser();ctx.createMediaStreamSource(stream).connect(an);meter();$("mic")&&($("mic").textContent="Micrófono activo")}
+ catch(e){$("mic")&&($("mic").textContent="Micrófono no disponible aquí: se simula la transmisión.")}
+}
+function meter(){const b=new Uint8Array(an.frequencyBinCount);(function f(){if(!stream)return;an.getByteFrequencyData(b);const v=b.reduce((a,x)=>a+x,0)/b.length;const el=$("lvl");if(el)el.style.width=(talking?Math.min(100,v*1.6):0)+"%";requestAnimationFrame(f)})()}
+function start(mode){
+ if(talking||!user)return;
+ if(!S.joined){note("⚠ Únete primero a una subradio.");return}
+ talking=mode;mic();
+ const el=$(mode==="f"?"pf":"ph");el&&el.classList.add("live");
+ const dest=mode==="f"?`${nm(S.joined.c)} · ${S.subs[S.joined.c][S.joined.s]}`:"TODAS las radios";
+ note(`🔴 ${esc(me())} habla a ${esc(dest)}`);
+}
+function stop(){if(!talking)return;talking=null;["pf","ph"].forEach(i=>$(i)&&$(i).classList.remove("live"))}
+function note(t){S.feed.unshift(new Date().toLocaleTimeString("es-ES")+" "+t);S.feed=S.feed.slice(0,40);const f=$("feed");if(f)f.innerHTML=S.feed.map(x=>`<div>${x}</div>`).join("");save()}
+const typing=()=>/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+addEventListener("keydown",e=>{if(e.repeat||typing())return;const k=e.key.toLowerCase();if(k==="f")start("f");if(k==="h")start("h")});
+addEventListener("keyup",e=>{const k=e.key.toLowerCase();if(k==="f"||k==="h")stop()});
+["pointerdown"].forEach(ev=>document.addEventListener(ev,e=>{const b=e.target.closest("#pf,#ph");if(b)start(b.id==="pf"?"f":"h")}));
+addEventListener("pointerup",stop);
+$("lg").addEventListener("click",()=>{const p=$("lp").value.trim(),c=$("lc").value,w=$("lw").value,P=PW[c];if(!p){$("le").textContent="Escribe tu número de placa";return}const role=w===P.a?"agente":w===P.j?"jefe":null;if(!role){$("le").textContent="Contraseña incorrecta";return}user={placa:p,corp:c,role};S.cur=c;S.tab="radio";S.joined=null;$("le").textContent="";$("lw").value="";$("login").style.display="none";render()});
+$("lw").addEventListener("keydown",e=>{if(e.key==="Enter")$("lg").click()});
+$("out").addEventListener("click",()=>{user=null;stop();S.joined=null;$("login").style.display="flex"});
+render();
+</script>
+</body>
+</html>
